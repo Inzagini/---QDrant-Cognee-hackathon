@@ -26,6 +26,40 @@ Not another RAG chatbot. It's a **reconciliation engine**: every new claim is co
 
 Fully offline-capable: no API keys needed to run, test, or demo — falls back to a deterministic heuristic analyzer and SQLite, so it never dies mid-demo.
 
+```
+         ┌──────────────────────────────────────────────┐
+         │  Slack  ·  #slac-king   (passive monitor +    │   interface
+         │           /check-memory slash command)        │
+         └───────────────────────┬──────────────────────┘
+                                 │  recent messages
+                                 ▼
+         ┌──────────────────────────────────────────────┐
+         │  FastAPI backend   POST /api/check-memory     │   API
+         └───────────────────────┬──────────────────────┘
+                                 ▼
+         ┌──────────────────────────────────────────────┐
+         │  Analyzer   chat → {topic, claim, status,     │   extraction
+         │             agreement, evidence}              │
+         │             Claude · or offline heuristic     │
+         └───────────────────────┬──────────────────────┘
+                                 ▼
+         ┌──────────────────────────────────────────────┐
+         │  Qdrant     semantic search over past         │   retrieval
+         │             decisions (fastembed vectors)     │
+         └───────────────────────┬──────────────────────┘
+                                 ▼
+         ┌──────────────────────────────────────────────┐
+         │  Reconciler + Scoring   NEW · CONFIRM ·        │   ★ differentiator
+         │  CONTESTED · CONFLICT · SUPERSEDE             │
+         │  confidence = 0.40·agr +0.25·evi +0.20·rec    │
+         │               +0.15·src                       │
+         └───────────────────────┬──────────────────────┘
+                                 ▼
+         ┌──────────────────────────────────────────────┐
+         │  Cognee graph  +  SQLite   persistent memory  │   storage
+         └──────────────────────────────────────────────┘
+```
+
 ## Run it — 30 seconds, no keys needed
 
 ```bash
