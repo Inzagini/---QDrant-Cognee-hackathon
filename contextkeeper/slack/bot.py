@@ -125,12 +125,17 @@ def on_message(event, client, logger):
     if not result:
         return
     decision = result.get("decision")
-    # Warn only on real problems, and don't repeat the same one.
-    if decision in ("CONFLICT", "SUPERSEDE") and _last_decision.get(channel) != decision:
+    # Speak up when the discussion touches an existing decision: a contradiction
+    # (CONFLICT), a proposed replacement (SUPERSEDE), or an unresolved debate over
+    # something already settled (CONTESTED + a matched memory). Stay silent on
+    # CONFIRM / NEW / noise. Don't repeat the same alert back to back.
+    worth = decision in ("CONFLICT", "SUPERSEDE") or (
+        decision == "CONTESTED" and result.get("matched"))
+    if worth and _last_decision.get(channel) != decision:
         _last_decision[channel] = decision
         client.chat_postMessage(channel=channel, text=_format(result))
-    elif decision not in ("CONFLICT", "SUPERSEDE"):
-        _last_decision[channel] = decision  # reset so a later conflict re-alerts
+    elif not worth:
+        _last_decision[channel] = decision  # reset so a later alert re-fires
 
 
 if __name__ == "__main__":
