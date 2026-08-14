@@ -27,7 +27,9 @@ env.load()
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("contextkeeper.bot")
 BACKEND_URL = os.getenv("BACKEND_URL", "http://localhost:8000")
-TRACK_CHANNEL = os.getenv("TRACK_CHANNEL", "")  # channel id; empty = discover-only
+# #slac-king channel id. Hardcoded default so the bot tracks it with zero setup;
+# override with TRACK_CHANNEL env if the channel changes.
+TRACK_CHANNEL = os.getenv("TRACK_CHANNEL", "C0BQDAVK8SV")
 app = App(token=os.environ["SLACK_BOT_TOKEN"])
 
 # ponytail: remember the last warning we posted per channel so we don't repeat
@@ -35,7 +37,7 @@ app = App(token=os.environ["SLACK_BOT_TOKEN"])
 _last_decision = {}
 
 
-def _recent_messages(client, channel_id, limit=8):
+def _recent_messages(client, channel_id, limit=5):
     resp = client.conversations_history(channel=channel_id, limit=limit)
     out = []
     for m in reversed(resp.get("messages", [])):

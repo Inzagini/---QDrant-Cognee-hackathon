@@ -2,18 +2,18 @@
   "conversations": [
     {
       "channel_id": "C_ENG",
-      "topic_hint": "payments database",
+      "topic_hint": "payments database (the memory the demo conflicts with)",
       "messages": [
         {"author": "Alice", "text": "We need to choose a database for payments."},
         {"author": "Bob", "text": "PostgreSQL makes sense because we need transactions."},
         {"author": "Sarah", "text": "Agreed, transactions are non-negotiable for payments."},
-        {"author": "Mike", "text": "It also matches our existing infrastructure."},
-        {"author": "Alice", "text": "Okay, let's use PostgreSQL for payments."}
+        {"author": "Mike", "text": "It also matches our existing payment infrastructure."},
+        {"author": "Alice", "text": "Okay, let's use PostgreSQL for the payments database."}
       ]
     },
     {
       "channel_id": "C_ENG",
-      "topic_hint": "auth service language",
+      "topic_hint": "distractor: auth service language",
       "messages": [
         {"author": "Mike", "text": "For the new auth service, we decided to use Go."},
         {"author": "Sarah", "text": "Agreed, Go's concurrency fits the token workload."}
@@ -21,26 +21,10 @@
     },
     {
       "channel_id": "C_FRONTEND",
-      "topic_hint": "frontend framework",
+      "topic_hint": "distractor: unrelated frontend topic",
       "messages": [
         {"author": "Dana", "text": "Should we use React or Vue for the dashboard?"},
-        {"author": "Leo", "text": "Maybe React? Not sure yet."},
-        {"author": "Dana", "text": "No idea, let's revisit later."}
-      ]
-    },
-    {
-      "channel_id": "C_DEVOPS",
-      "topic_hint": "noise",
-      "messages": [
-        {"author": "Sam", "text": "The deployment takes about 5 minutes now."},
-        {"author": "Pat", "text": "Anyone going for lunch?"}
-      ]
-    },
-    {
-      "channel_id": "C_MARKETING",
-      "topic_hint": "noise",
-      "messages": [
-        {"author": "Jo", "text": "The launch is Friday, don't forget the birthday cake."}
+        {"author": "Leo", "text": "Maybe React? Not sure yet."}
       ]
     }
   ]
