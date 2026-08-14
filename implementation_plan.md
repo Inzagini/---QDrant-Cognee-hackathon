@@ -1,5 +1,10 @@
 MVP Implementation Plan — 2 Hours
 
+Global rule:
+check and verify each step before impelementing N + 1 step.
+Commit each step and push
+Crete a smoke test and run run for verification
+
 1. Final MVP
    What the system does
 
