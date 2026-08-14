@@ -66,7 +66,7 @@ def _check(client, channel_id):
     if not messages:
         return None
     r = httpx.post(f"{BACKEND_URL}/api/check-memory",
-                   json={"messages": messages}, timeout=30)
+                   json={"messages": messages}, timeout=10)
     return r.json()
 
 
