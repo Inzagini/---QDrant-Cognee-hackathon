@@ -5,12 +5,21 @@
 **A memory consistency layer for teams.** It remembers decisions your team made — and when a new conversation contradicts one, it warns you with an explainable confidence score, before the mistake ships.
 
 ```
-Slack conversation → LLM extraction → Qdrant semantic search → confidence scoring → conflict warning
+people just chat  →  SlacKing reads along automatically  →  semantic recall of past decisions
+                  →  confidence scoring  →  conflict warning posted back in the thread
 ```
+
+## It's automatic — no command, no skill, no trigger
+
+You don't run anything. **SlacKing passively watches the channel** and checks every message against your team's memory *as the conversation happens*. There's no `@mention`, no button, no "skill" to activate, no workflow to invoke — the moment someone proposes something that contradicts a past decision, the warning just appears in the thread.
+
+- **Ambient, not on-demand** — it listens on Slack's `message` events; the check runs on its own for each new message.
+- **Silent until it matters** — it stays quiet on small talk, agreement, and unrelated topics; it only speaks up on a real `CONFLICT`, `SUPERSEDE`, or a `CONTESTED` debate over something already decided.
+- **Zero user friction** — nobody has to remember the tool exists. (A manual `/check-memory` command also exists, but it's a convenience, not the main path.)
 
 ## The problem
 
-Teams re-decide the same thing twice, silently. "We use Postgres" gets said in March; someone proposes MongoDB in June and nobody remembers the first conversation. ContextKeeper catches that moment.
+Teams re-decide the same thing twice, silently. "We use Postgres" gets said in March; someone proposes MongoDB in June and nobody remembers the first conversation. SlacKing catches that moment — automatically, without anyone asking it to.
 
 ## Why it's novel
 
