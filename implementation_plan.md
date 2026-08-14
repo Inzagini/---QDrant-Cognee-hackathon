@@ -1,184 +1,179 @@
-Target architecture
-┌──────────────────┐
-│ Slack Export / │
-│ Test Messages │
-└────────┬─────────┘
-│
-▼
-┌──────────────────┐
-│ Conversation │
-│ Buffer │
-└────────┬─────────┘
-│
-idle / complexity
-│
-▼
-┌──────────────────┐
-│ Context Analyzer │
-│ LLM │
-└────────┬─────────┘
-│
-▼
-┌──────────────────┐
-│ Memory Evaluator│
-│ │
-│ Worth storing? │
-│ Confidence │
-│ Status │
-└────────┬─────────┘
-│
-▼
-┌────────────────────┐
-│ Cognee │
-│ graph + provenance│
-└─────────┬──────────┘
-│
-▼
-┌────────────────────┐
-│ Qdrant │
-│ semantic retrieval │
-└─────────┬──────────┘
-│
-▼
-┌────────────────────┐
-│ Memory Reconciler │
-│ │
-│ NEW │
-│ CONFIRM │
-│ UPDATE │
-│ CONFLICT │
-│ CONTESTED │
-└─────────┬──────────┘
-│
-▼
-Memory Store
-│
-▼
-Slack Bot
-"conflict found"
-Phase 0 — Freeze the MVP
-Time: 0–5 min
+MVP Implementation Plan — 2 Hours
 
-Do not code yet.
+1. Final MVP
+   What the system does
 
-Define the exact MVP:
+You will pre-ingest historical Slack conversations into Cognee/Qdrant.
 
-Input
+Then, during the live demo:
 
-A conversation:
+Alice: We should move payments to MongoDB.
 
-Alice: Should we use MongoDB for payments?
-Bob: Maybe, it could scale better.
-Sarah: But we need strong transactions.
-Mike: PostgreSQL handles that better.
-Alice: You're right, let's stay with PostgreSQL.
-Output
-{
-"topic": "payment database",
-"claim": "Use PostgreSQL",
-"status": "ACTIVE",
-"confidence": 89,
-"agreement": 90,
-"evidence": 4,
-"recency": 100,
-"source_reliability": 90
-}
+Bob: Yeah, I agree.
 
-Then:
+         ↓
 
-Existing memory:
-PostgreSQL → Payments
+/check-memory
 
-New conversation:
-MongoDB → Payments
+         ↓
 
-        ↓
+Memory Agent
 
-Qdrant retrieves PostgreSQL memory
+         ↓
 
-        ↓
+Qdrant finds:
 
-CONFLICT
+"Payments → PostgreSQL"
 
-That's the entire MVP.
+         ↓
 
-Phase 1 — Project skeleton
-Time: 5–10 min
+Reconciliation
 
-Create:
+         ↓
 
-contextkeeper/
-│
-├── app/
-│ ├── main.py
-│ ├── config.py
-│ │
-│ ├── models.py
-│ │
-│ ├── conversation.py
-│ ├── analyzer.py
-│ ├── scoring.py
-│ ├── reconciler.py
-│ │
-│ ├── cognee_client.py
-│ ├── qdrant_client.py
-│ │
-│ └── slack_bot.py # later
-│
-├── tests/
-│ ├── test_scoring.py
-│ ├── test_conversation.py
-│ └── test_reconciler.py
-│
-├── scripts/
-│ └── smoke_test.py
-│
-├── data/
-│ └── demo_conversations.json
-│
-├── .env
-├── requirements.txt
-└── README.md
+⚠️ CONFLICT
 
-Use:
+         ↓
 
-Python
-FastAPI
-Pydantic
-Qdrant client
-Cognee
-LLM SDK
-pytest
-Phase 2 — Define the data model
-Time: 10–18 min
+Slack response
 
-Before touching Cognee/Qdrant, define your internal objects.
+The bot does not automatically change the existing memory.
+
+It tells the team:
+
+"Your current discussion appears to contradict an existing organizational decision."
+
+2. Architecture
+   HISTORICAL DATA
+   │
+   ▼
+   ┌─────────────────┐
+   │ Memory Ingestion│
+   └────────┬────────┘
+   │
+   ▼
+   ┌─────────┐
+   │ Cognee │
+   │ │
+   │ Graph + │
+   │ Context │
+   └────┬────┘
+   │
+   ▼
+   ┌─────────┐
+   │ Qdrant │
+   │ │
+   │Retrieval│
+   └────┬────┘
+   │
+   │
+   ┌───────────────┴────────────────┐
+   │ │
+   ▼ │
+   LIVE SLACK │
+   │ │
+   │ /check-memory │
+   ▼ │
+   ┌───────────────┐ │
+   │ Python API │◄───────────────────────┘
+   │ │
+   │ Analyze │
+   │ Score │
+   │ Reconcile │
+   └───────┬───────┘
+   │
+   ▼
+   ┌──────────────────┐
+   │ Conflict Result │
+   └────────┬─────────┘
+   │
+   ▼
+   Slack
+3. Technology Choice
+   Component Technology
+   Backend Python
+   API FastAPI
+   LLM Hackathon-provided/API model
+   Memory/knowledge graph Cognee
+   Vector retrieval Qdrant
+   Persistence SQLite for MVP
+   Slack Bolt for Python
+   Slack connection Socket Mode
+   Tests pytest
+   Explicitly NOT using
+
+For this MVP:
+
+❌ Slack CLI
+❌ Deno
+❌ Slack Workflow Apps
+❌ Slack triggers
+❌ automatic idle detection
+❌ background conversation workers
+❌ frontend
+❌ production deployment
+
+The Slack layer is intentionally tiny.
+
+4. Project Structure
+   contextkeeper/
+   │
+   ├── backend/
+   │ ├── app/
+   │ │ ├── main.py
+   │ │ ├── models.py
+   │ │ ├── analyzer.py
+   │ │ ├── scoring.py
+   │ │ ├── reconciler.py
+   │ │ ├── conversation.py
+   │ │ ├── memory.py
+   │ │ ├── cognee_client.py
+   │ │ └── qdrant_client.py
+   │ │
+   │ ├── tests/
+   │ │ ├── test_scoring.py
+   │ │ ├── test_analyzer.py
+   │ │ └── test_reconciler.py
+   │ │
+   │ └── scripts/
+   │ ├── ingest_demo.py
+   │ └── smoke_test.py
+   │
+   ├── slack/
+   │ └── bot.py
+   │
+   ├── data/
+   │ └── historical_messages.json
+   │
+   ├── .env
+   ├── requirements.txt
+   └── README.md
+   Phase 1 — Define the Memory Model
+   0–10 minutes
+
+Create the basic models first.
 
 Message
 class Message:
 id: str
+channel_id: str
 thread_id: str
-channel: str
 author: str
 text: str
 timestamp: datetime
-Conversation
-class Conversation:
-thread_id: str
-messages: list[Message]
-started_at: datetime
-last_message_at: datetime
 Memory
 class Memory:
 id: str
-topic: str
-claim: str
-reason: str
+
+    topic: str
+    claim: str
+    reason: str
+
 
     status: str
+
+
     confidence: float
-
-
     agreement: float
     evidence: float
     recency: float
@@ -187,254 +182,214 @@ reason: str
 
     participants: list[str]
     source_messages: list[str]
+
+
     created_at: datetime
     updated_at: datetime
 
-Phase 3 — Implement confidence calculation
-Time: 18–28 min
+Possible statuses:
 
-Do this before the external integrations.
+ACTIVE
+PROPOSED
+CONTESTED
+SUPERSEDED
+DISCARDED
+Verify
 
-confidence = (
-0.40 _ agreement +
-0.25 _ evidence +
-0.20 _ recency +
-0.15 _ source_reliability
-)
+Create a simple test:
 
-All values are 0–100.
+memory = Memory(...)
+assert memory.status == "ACTIVE"
+✅ Checkpoint 1
+[PASS] Models import
+[PASS] Memory creation
+[PASS] Status validation
 
-Example:
+Do not continue if the models aren't working.
 
-Agreement 94
-Evidence 85
-Recency 80
-Source reliability 95
-
-Result:
-
-Confidence = 89.1
-
-Round to:
-
-89%
-Implement tests immediately
-test_high_confidence()
-test_low_agreement_reduces_confidence()
-test_old_memory_reduces_confidence()
-test_confidence_is_0_to_100()
-✅ CHECKPOINT 1
-
-Run:
-
-pytest tests/test_scoring.py
-
-Do not continue until this passes.
-
-Phase 4 — Conversation analyzer
-Time: 28–40 min
+Phase 2 — Confidence Calculation
+10–20 minutes
 
 Implement:
 
-analyze_conversation(conversation)
+Confidence =
+0.40 × Agreement
 
-The LLM should return structured JSON, not prose.
+- 0.25 × Evidence
+- 0.20 × Recency
+- 0.15 × Source Reliability
 
 Example:
 
-{
-"topic": "Payment database",
-"claims": [
-{
-"claim": "Use PostgreSQL",
-"supporters": ["Alice", "Mike"],
-"opponents": ["Bob"]
-}
-],
-"decision": "Use PostgreSQL",
-"status": "ACTIVE",
-"reason": "Transaction requirements",
-"worth_remembering": true
-}
+Agreement: 94
+Evidence: 85
+Recency: 90
+Source reliability: 95
 
-Also support:
+Result:
 
-PROVISIONAL
-CONTESTED
-ACTIVE
-DISCARDED
-Important
+0.40×94 +
+0.25×85 +
+0.20×90 +
+0.15×95
 
-The LLM extracts:
+= 91.3
 
-topic
-claim
-participants
-agreement
-evidence
-status
-reason
+→ 91%
 
-Your Python code calculates:
+Keep the formula deterministic.
 
-confidence
-final state transitions
-thresholds
+The LLM should not directly decide:
 
-Don't let the LLM invent:
+confidence = 92
 
-"confidence": 94
+The LLM provides the underlying signals.
 
-Phase 5 — Conversation trigger logic
-Time: 40–47 min
+Your Python code calculates the final score.
 
-Implement a simple buffer.
+Tests
+test_high_confidence()
+test_low_agreement()
+test_low_evidence()
+test_old_memory()
+test_score_range()
+✅ Checkpoint 2
+pytest tests/test_scoring.py
 
-buffer.add(message)
+Expected:
 
-Trigger analysis when:
-
-idle_seconds >= 180
-
-OR:
-
-message_count >= 10
-
-OR:
-
-explicit_decision_detected(message)
-
-OR:
-
-contradiction_signals >= threshold
-
-For the MVP, don't build a sophisticated scheduler.
-
-A simple function is enough:
-
-should_analyze(conversation) -> bool
-Test
-3 minutes idle → TRUE
-9 messages → FALSE
-10 messages → TRUE
-"final decision" → TRUE
-✅ CHECKPOINT 2
-
-Run:
-
-pytest tests/test_conversation.py
-
-Then run the analyzer against:
-
-demo_conversations.json
-
-Verify that:
-
-resolved conversation → ACTIVE
-unresolved conversation → CONTESTED
-irrelevant conversation → DISCARDED
-
-Do not continue until this works.
-
-Phase 6 — Qdrant first
-Time: 47–60 min
-
-I'd actually integrate Qdrant before Cognee because it is a very simple, visible retrieval dependency.
-
-Qdrant's official Python quickstart uses qdrant-client, collections, point upserts, and query_points() for similarity retrieval.
-
-Start Qdrant locally if possible:
-
-docker run -p 6333:6333 qdrant/qdrant
-
-The official quickstart exposes REST on port 6333 and provides the dashboard there as well.
+5/5 PASS
+Phase 3 — Conversation Analyzer
+20–35 minutes
 
 Create:
 
-collection: memories
+analyzer.py
 
-Payload:
+Input:
 
 {
-"memory_id": "mem_123",
-"topic": "payment database",
-"claim": "Use PostgreSQL",
-"status": "ACTIVE",
-"confidence": 89
+"messages": [
+{
+"author": "Alice",
+"text": "We should use MongoDB."
+},
+{
+"author": "Bob",
+"text": "I agree."
 }
-Qdrant smoke test
+]
+}
 
-Create one known memory:
+LLM output:
 
-"Payments use PostgreSQL because we require strong transactions."
+{
+"topic": "payment database",
+"claim": "Use MongoDB",
+"reason": "Simpler document model",
+"worth_remembering": true,
+"agreement": 90,
+"evidence": 70,
+"participants": ["Alice", "Bob"],
+"status": "PROPOSED"
+}
 
-Then query:
+The backend then calculates:
 
-"Which database does the payment service use?"
+confidence = scoring(...)
+Three mandatory analyzer tests
+Test A — Decision
+"We decided to use PostgreSQL."
 
-Expected:
+→ worth_remembering = true
+→ ACTIVE
+Test B — Argument
+"Maybe MongoDB?"
+"Maybe PostgreSQL?"
+"No idea yet."
 
-PostgreSQL memory
-score > threshold
+→ worth_remembering = true
+→ CONTESTED
+Test C — Noise
+"Anyone going for lunch?"
 
-Qdrant supports attaching payload metadata to vectors and filtering retrieval by payload, which is useful later for status/channel/topic filtering.
+→ worth_remembering = false
+→ DISCARDED
+✅ Checkpoint 3
 
-✅ CHECKPOINT 3
+All three must pass.
 
-Run:
+Phase 4 — Historical Data
+35–45 minutes
 
-python scripts/smoke_test.py qdrant
+Create a small controlled dataset.
 
-Expected:
+Don't waste time trying to import a real Slack workspace.
 
-[PASS] Qdrant connection
-[PASS] Collection exists
-[PASS] Memory inserted
-[PASS] Semantic query
-[PASS] PostgreSQL memory retrieved
+For the demo:
 
-Do not touch Cognee until this passes.
+data/historical_messages.json
 
-Phase 7 — Cognee integration
-Time: 60–78 min
+Use approximately 20–50 messages.
 
-Now integrate Cognee.
+Example:
 
-Cognee's basic flow is:
+Alice:
+We need to choose a database for payments.
 
-add()
+Bob:
+PostgreSQL makes sense because we need transactions.
+
+Sarah:
+Agreed.
+
+Mike:
+It also matches our existing infrastructure.
+
+Alice:
+Okay, let's use PostgreSQL.
+
+Add some unrelated conversations:
+
+Frontend:
+Should we use React or Vue?
+
+DevOps:
+The deployment takes 5 minutes.
+
+Marketing:
+The launch is Friday.
+
+This lets you demonstrate that the system can distinguish relevant memories.
+
+Phase 5 — Cognee Ingestion
+45–60 minutes
+
+Build:
+
+scripts/ingest_demo.py
+
+Flow:
+
+Historical messages
 ↓
-cognify()
+Conversation grouping
 ↓
-search()/recall()
+LLM analysis
+↓
+Memory candidates
+↓
+Worth remembering?
+↓
+Cognee
 
-The official documentation describes add() as ingestion and cognify() as the process that turns the data into a knowledge graph; search then retrieves information from the processed graph.
-
-For the MVP:
-
-await cognee.add(
-memory_text,
-dataset_name="contextkeeper"
-)
-
-await cognee.cognify(
-datasets=["contextkeeper"]
-)
-
-Then test retrieval.
-
-Cognee's current documentation also exposes recall() as the high-level retrieval entry point, including retrieval modes such as chunks and graph-backed search.
-
-What to put into Cognee
-
-Don't just insert:
-
-PostgreSQL
-
-Insert the memory with context:
+For each important conversation, create a rich memory document:
 
 Decision:
-The team decided to use PostgreSQL for the payment service.
+Use PostgreSQL for payments.
+
+Topic:
+Payment database.
 
 Reason:
 Strong transaction requirements.
@@ -445,387 +400,370 @@ Alice, Bob, Sarah, Mike.
 Status:
 ACTIVE.
 
-Source:
-Slack #backend thread 182.
+Evidence:
 
-Original evidence:
-...
+<source messages>
 
-This gives Cognee enough information to build useful relationships and provenance.
+Then send it through Cognee.
 
-Cognee smoke test
+Conceptually:
 
-Input:
+await cognee.add(memory_text)
+await cognee.cognify()
+✅ Checkpoint 4
 
-The team decided to use PostgreSQL for payments.
-They chose it because the payment system requires strong transaction support.
-Alice, Bob and Sarah participated in the decision.
+Verify that Cognee can retrieve something meaningful:
 
-Query:
+Question:
 
-Why did the team choose PostgreSQL for payments?
+Why did the team choose PostgreSQL?
 
 Expected:
 
 Strong transaction requirements.
-✅ CHECKPOINT 4
-[PASS] Cognee connection
-[PASS] Data added
-[PASS] Cognify completed
-[PASS] Search completed
-[PASS] Relevant relationship retrieved
 
-Do not build reconciliation until this works.
+If this doesn't work, stop and fix it before proceeding.
 
-Phase 8 — Memory Reconciliation
-Time: 78–95 min
+Phase 6 — Qdrant Retrieval
+60–72 minutes
 
-Now connect everything.
+Create the Qdrant collection:
 
-Core function:
+memories
 
-async def process_conversation(conversation):
+Store:
 
-Flow:
+vector
 
-Conversation
-│
-▼
-LLM Analyzer
-│
-▼
-Worth remembering?
-│
-NO ──────→ discard
-│
-YES
-▼
-Create candidate memory
-│
-▼
-Qdrant search
-│
-▼
-Existing related memories?
-│
-├── NO → NEW
-│
-▼
-Compare candidate vs existing
-│
-├── CONFIRM
-├── UPDATE
-├── CONFLICT
-└── CONTESTED 9. Reconciliation rules
+- memory_id
+- topic
+- claim
+- status
+- confidence
 
-Keep them simple.
+Example payload:
 
-NEW
-No related memory above similarity threshold.
+{
+"memory_id": "mem_001",
+"topic": "payment database",
+"claim": "Use PostgreSQL",
+"status": "ACTIVE",
+"confidence": 91
+}
 
-→ Create memory.
+Test:
 
-CONFIRM
-Same claim
+Query:
 
-- new supporting evidence
-
-→ Increase evidence/agreement.
-
-CONTESTED
-Conversation itself has conflicting positions.
-
-→ Don't promote to ACTIVE.
-
-CONFLICT
-New ACTIVE/strong claim
-contradicts
-existing ACTIVE memory.
-
-→ Alert later.
-
-UPDATE
-Conversation explicitly confirms
-that old decision has changed.
-
-→ Old memory becomes SUPERSEDED.
-
-10. Confidence update
-
-When new evidence arrives:
-
-old memory
-↓
-retrieve
-↓
-merge evidence
-↓
-recalculate agreement
-↓
-recalculate recency
-↓
-recalculate reliability
-↓
-new confidence
-
-Don't simply do:
-
-92 + 5 = 97
-
-Recalculate the formula from the underlying signals.
-
-Phase 9 — End-to-End Backend Smoke Test
-Time: 95–105 min
-
-Before touching Slack, make the entire backend work from a CLI.
-
-Create:
-
-python scripts/demo.py
-
-Input:
-
-Conversation A:
-"We've decided to use PostgreSQL for payments..."
-
-Conversation B:
-"Should we move payments to MongoDB?"
-
-Conversation C:
-"We've decided to move payments to MongoDB."
+What database should we use for payments?
 
 Expected:
 
-Conversation A
+Payment database → PostgreSQL
+✅ Checkpoint 5
+
+Smoke test:
+
+[PASS] Qdrant connection
+[PASS] Collection
+[PASS] Insert
+[PASS] Query
+[PASS] Relevant memory
+
+Do not continue until this works.
+
+Phase 7 — Reconciliation Engine
+72–87 minutes
+
+This is the core of your project.
+
+Implement:
+
+reconcile(new_memory, existing_memories)
+Rule 1 — NEW
+No related memory found.
+
 → NEW
-→ PostgreSQL
-→ ACTIVE
-→ confidence 89%
+Rule 2 — CONFIRM
+New claim agrees with existing memory.
 
-Conversation B
-→ CONTESTED / PROVISIONAL
-→ no automatic overwrite
+→ CONFIRM
 
-Conversation C
-→ existing PostgreSQL retrieved
+Example:
+
+Existing:
+PostgreSQL
+
+New:
+PostgreSQL
+
+→ CONFIRM
+Rule 3 — CONTESTED
+Current conversation has disagreement
+and no final decision.
+
+→ CONTESTED
+Rule 4 — CONFLICT
+Existing:
+PostgreSQL
+
+New:
+MongoDB
+
+Same topic:
+YES
+
+Contradiction:
+YES
+
+Existing memory confidence:
+HIGH
+
 → CONFLICT
-→ requires confirmation
+Rule 5 — SUPERSEDE
 
-Output:
+For MVP, you can detect this but do not automatically perform it.
+
+Example:
+
+"We previously used PostgreSQL,
+but today we officially decided to move to MongoDB."
+
+→ SUPERSEDES PostgreSQL
+
+For the demo, flag it for human confirmation.
+
+Phase 8 — Full Backend Smoke Test
+87–95 minutes
+
+This is your most important test.
+
+Run:
+
+python scripts/smoke_test.py
+
+It should execute the entire pipeline:
+
+Conversation
+↓
+Analyzer
+↓
+Memory evaluation
+↓
+Confidence
+↓
+Cognee
+↓
+Qdrant
+↓
+Retrieval
+↓
+Reconciliation
+
+Expected:
 
 ==================================
-ContextKeeper Backend Smoke Test
+ContextKeeper Smoke Test
 ==================================
 
-[PASS] Conversation analysis
-[PASS] Memory-worthiness
-[PASS] Confidence calculation
-[PASS] Cognee ingestion
-[PASS] Qdrant retrieval
-[PASS] Existing memory detection
+[PASS] Analyzer
+[PASS] Worth remembering
+[PASS] Confidence
+[PASS] Cognee
+[PASS] Qdrant
+[PASS] Retrieval
 [PASS] Conflict detection
-[PASS] Memory state transition
 
-RESULT: 7/7 PASS
-🚨 Critical checkpoint
+7/7 PASS
+🚨 Critical rule
 
-At this point you should have a working product without Slack.
+Do not start Slack until this passes.
 
-If Slack integration completely fails, you still have something demonstrable.
+At this point, you already have a valid MVP.
 
-Phase 10 — Memory persistence
-Time: 105–110 min
+Phase 9 — Minimal Slack Bot
+95–110 minutes
 
-Add simple SQLite/PostgreSQL persistence.
+Now create the smallest possible Slack interface.
 
-For MVP:
+Use Bolt for Python + Socket Mode rather than Slack CLI/Deno.
 
-memories
-────────────────────────
-id
-topic
-claim
-reason
-status
-confidence
-agreement
-evidence
-recency
-source_reliability
-created_at
-updated_at
+The bot only needs one action:
 
-And:
+/check-memory
 
-memory_evidence
-────────────────────────
-memory_id
-message_id
-thread_id
-author
-text
-timestamp
+You don't need to process every Slack message.
 
-The evidence table is valuable because your demo can show:
-
-Why do you believe this?
-
-Phase 11 — Slack Bot
-Time: 110–120 min
-
-Only now build Slack.
-
-You don't need Slack to contain your intelligence.
-
-Slack is simply:
-
-INPUT
-Slack message
+Slack flow
+User conversation
 ↓
-Backend
-
-and:
-
-OUTPUT
-Backend
+/check-memory
 ↓
-Slack message
+Bot retrieves recent channel messages
+↓
+POST /api/check-memory
+↓
+Python backend
+↓
+Analyzer
+↓
+Qdrant
+↓
+Reconciler
+↓
+Result
+↓
+Slack response
+Phase 10 — Slack Smoke Test
+110–115 minutes
 
-Slack's Bolt for Python supports message/event listeners, and Slack recommends Socket Mode as a convenient development setup that doesn't require exposing a public HTTP endpoint.
+First test something trivial.
 
-For sending messages, Bolt provides say() inside a listener, while client.chat_postMessage can be used directly for more advanced cases.
+In Slack:
 
-Minimal Slack implementation
+/check-memory
 
-Don't implement buttons initially.
+Expected:
 
-Just:
+Memory check started...
 
-@app.event("message")
-def handle_message(event):
-backend.ingest(...)
+Then test the actual backend.
 
-Then when the backend returns:
+✅ Checkpoint 6
+[PASS] Bot connected
+[PASS] Command received
+[PASS] Channel identified
+[PASS] Backend called
+[PASS] Response posted
+Phase 11 — Prepare the Demo
+115–120 minutes
 
-if result.status == "CONFLICT":
-client.chat_postMessage(
-channel=result.channel,
-thread_ts=result.thread_ts,
-text=build_conflict_message(result)
-)
+Don't spend the last five minutes coding.
 
-That's enough.
+Set up the Slack conversation.
 
-Final Slack demo
-User:
+Historical memory
 
-"We've decided to switch payments to MongoDB."
+Already exists:
+
+┌──────────────────────────────────┐
+│ Memory: "Use PostgreSQL" │
+├──────────────────────────────────┤
+│ Topic Payments │
+│ Confidence 91% │
+│ Evidence 7 messages │
+│ Agreement 94% │
+│ Recency 90% │
+│ Status ACTIVE │
+│ │
+│ Reason │
+│ Strong transaction requirements │
+└──────────────────────────────────┘
+Live conversation
+
+You:
+
+I think we should move payments to MongoDB.
+
+Teammate:
+
+Yeah, I agree. MongoDB might be easier.
+
+Then:
+
+/check-memory
 
 Bot:
 
 ⚠️ Potential conflict with organizational memory
 
-Existing memory:
-Payments → PostgreSQL
+Existing decision: Payments → PostgreSQL
 
-Confidence: 89%
+Confidence: 91%
 
 Evidence: 7 messages
 
-Reason:
-Strong transaction requirements
+Reason: Strong transaction requirements
 
-Your conversation suggests:
-Payments → MongoDB
+Current discussion: Payments → MongoDB
 
-Please review before changing organizational memory.
+This appears to contradict an existing decision.
 
-That's all the Slack bot needs to do for MVP.
+Final 2-Hour Timeline
+Time Work Must pass
+0–10 Models Models work
+10–20 Confidence pytest
+20–35 Analyzer 3 scenarios
+35–45 Demo dataset Data ready
+45–60 Cognee Retrieval works
+60–72 Qdrant Retrieval smoke test
+72–87 Reconciliation Conflict works
+87–95 E2E backend Full smoke test
+95–110 Slack Bolt /check-memory works
+110–115 Slack smoke test End-to-end
+115–120 Demo setup Stop coding
+What You Are Deliberately Postponing
 
-Complete 2-Hour Schedule
-Time Task Result
-0–5 Freeze MVP Exact scope
-5–10 Project skeleton Runnable backend
-10–18 Data models Typed objects
-18–28 Confidence scoring Tested formula
-28–40 LLM analyzer Structured conversation output
-40–47 Conversation triggers Buffer + analysis rules
-47–60 Qdrant Retrieval working
-60–78 Cognee Knowledge graph working
-78–95 Reconciliation New/confirm/conflict/contested
-95–105 E2E smoke test Backend proven
-105–110 Persistence Memory survives restart
-110–120 Slack bot Live demo
-The implementation dependency chain
+These are v2, not MVP:
 
-This is the part I'd actually put on a second monitor during the hackathon:
+❌ Slack CLI
+❌ Deno
+❌ Automatic message monitoring
+❌ 3–5 minute idle detection
+❌ Conversation segmentation
+❌ Automatic memory updates
+❌ Automatic decision superseding
+❌ Dashboard
+❌ Authentication
+❌ Multi-user permissions
+❌ Jira
+❌ Notion
+❌ Skill generation
 
-                    ┌─────────────┐
-                    │ DATA MODELS │
-                    └──────┬──────┘
-                           │
-                         TEST
-                           │
-                           ▼
-                    ┌─────────────┐
-                    │   SCORING   │
-                    └──────┬──────┘
-                           │
-                         TEST
-                           │
-                           ▼
-                    ┌─────────────┐
-                    │  ANALYZER   │
-                    └──────┬──────┘
-                           │
-                         TEST
-                           │
-                           ▼
-                    ┌─────────────┐
-                    │  QDRANT     │
-                    └──────┬──────┘
-                           │
-                     SMOKE TEST
-                           │
-                           ▼
-                    ┌─────────────┐
-                    │   COGNEE    │
-                    └──────┬──────┘
-                           │
-                     SMOKE TEST
-                           │
-                           ▼
-                    ┌─────────────┐
-                    │ RECONCILER  │
-                    └──────┬──────┘
-                           │
-                     E2E TEST
-                           │
-                           ▼
-                    ┌─────────────┐
-                    │   PERSIST   │
-                    └──────┬──────┘
-                           │
-                     SMOKE TEST
-                           │
-                           ▼
-                    ┌─────────────┐
-                    │ SLACK BOT   │
-                    └─────────────┘
+If a judge asks:
 
-The golden rule
+"Why doesn't it automatically monitor every conversation?"
 
-After every box, stop for 30–60 seconds and verify:
+Your answer is:
 
-Does it work?
-│
-┌───┴───┐
-│ │
-YES NO
-│ │
-▼ ▼
-Next Fix it now
+"For the MVP, /check-memory is our explicit analysis trigger. This lets us demonstrate the memory reconciliation loop reliably. The next step would be automatic conversation-boundary detection and background analysis."
 
-Never build on an unverified integration.
+That's a completely reasonable MVP boundary.
 
-In particular, don't start writing reconciliation logic while you're still unsure whether your Cognee/Qdrant setup works. Cognee's current workflow explicitly depends on successful ingestion and knowledge-graph processing before retrieval, while Qdrant requires a collection and indexed points before semantic querying.
+Your actual differentiator
+
+Don't pitch this as:
+
+"We built a Slack bot using Cognee and Qdrant."
+
+That's what many teams will probably do.
+
+Pitch:
+
+"We built a memory consistency layer for teams."
+
+The interesting loop is:
+
+Past decision
+↓
+Persistent organizational memory
+↓
+New conversation
+↓
+Semantic retrieval
+↓
+Conflict detection
+↓
+Explainable confidence
+↓
+Human warning
+
+Cognee gives you the structured/persistent memory layer.
+
+Qdrant gives you the retrieval layer.
+
+Your innovation is the memory reconciliation + confidence + conflict detection layer.
+
+Slack is simply where the team gets the warning.
+
+That is the version I'd build with a hard 2-hour limit.
