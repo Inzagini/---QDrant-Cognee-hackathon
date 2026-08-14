@@ -49,20 +49,48 @@ def _recent_messages(client, channel_id, limit=5):
     return out
 
 
+_ICONS = {"CONFLICT": "⚠️", "SUPERSEDE": "🔁", "CONFIRM": "✅",
+          "CONTESTED": "❓", "NEW": "🆕"}
+
+
+def _row(label, a, b, w1, w2):
+    return f"│ {label:<10} │ {str(a):<{w1}} │ {str(b):<{w2}} │"
+
+
+def _table(rows):
+    """3-column monospace table: Field | Existing | Current."""
+    w1 = min(28, max(18, *(len(str(r[1])) for r in rows), len("Existing decision")))
+    w2 = min(28, max(18, *(len(str(r[2])) for r in rows), len("Current discussion")))
+    clip = lambda s, w: (s if len(s) <= w else s[:w - 1] + "…")  # noqa: E731
+    top = f"┌{'─'*12}┬{'─'*(w1+2)}┬{'─'*(w2+2)}┐"
+    sep = f"├{'─'*12}┼{'─'*(w1+2)}┼{'─'*(w2+2)}┤"
+    bot = f"└{'─'*12}┴{'─'*(w1+2)}┴{'─'*(w2+2)}┘"
+    head = _row("Field", "Existing decision", "Current discussion", w1, w2)
+    body = [_row(lbl, clip(str(a), w1), clip(str(b), w2), w1, w2) for lbl, a, b in rows]
+    return "\n".join([top, head, sep, *body, bot])
+
+
 def _format(result: dict) -> str:
     d = result["decision"]
-    icons = {"CONFLICT": "⚠️", "SUPERSEDE": "🔁", "CONFIRM": "✅",
-             "CONTESTED": "❓", "NEW": "🆕"}
-    lines = [f"{icons.get(d, '•')} *{d}* — memory check",
-             result["explanation"]]
     matched = result.get("matched")
+    header = f"{_ICONS.get(d, '•')} *{d}* — organizational memory check"
+
+    # Rich comparison table when we have an existing memory to compare against.
     if matched:
-        lines.append(
-            f"\n*Existing decision:* {matched.get('claim')} "
-            f"({matched.get('confidence')}% confidence, status {matched.get('status')})")
+        rows = [
+            ("Topic", matched.get("topic", "—"), result.get("new_topic", "—")),
+            ("Claim", matched.get("claim", "—"), result.get("new_claim", "—")),
+            ("Status", matched.get("status", "—"), result.get("new_status", "—")),
+            ("Confidence", f"{matched.get('confidence', '—')}%", "—"),
+            ("Reason", matched.get("reason") or "—", "—"),
+        ]
+        return "\n".join([header, result["explanation"], "```\n" + _table(rows) + "\n```"])
+
+    # No existing memory (NEW / plain) — one-liner.
+    parts = [header, result["explanation"]]
     if result.get("new_claim"):
-        lines.append(f"*Current discussion:* {result['new_claim']}")
-    return "\n".join(lines)
+        parts.append(f"*Current discussion:* {result['new_claim']}")
+    return "\n".join(parts)
 
 
 def _check(client, channel_id):

@@ -46,4 +46,6 @@ def check(req: CheckRequest):
         "matched": out.get("matched"),
         "new_claim": out["analysis"].get("claim"),
         "new_status": out["analysis"].get("status"),
+        "new_topic": out["analysis"].get("topic"),
+        "new_participants": out["analysis"].get("participants", []),
     }

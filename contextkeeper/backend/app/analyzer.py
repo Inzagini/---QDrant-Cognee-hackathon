@@ -52,19 +52,46 @@ def _heuristic(messages):
     }
 
 
-_TECHS = ["postgresql", "postgres", "mongodb", "mysql", "sqlite", "redis",
-          "react", "vue", "kafka", "rabbitmq"]
+# Specific products — most specific first so "postgresql" wins over "sql".
+_TECHS = [
+    "postgresql", "postgres", "cockroachdb", "mariadb", "mysql", "sqlite",
+    "sqlserver", "oracle", "mongodb", "cassandra", "dynamodb", "couchdb",
+    "neo4j", "elasticsearch", "clickhouse", "snowflake", "bigquery", "redis",
+    "supabase", "firebase", "react", "vue", "svelte", "angular",
+    "kafka", "rabbitmq", "nats",
+]
+
+# Category phrases -> a canonical claim, so paraphrases that don't name a product
+# still yield a distinct claim (enough to detect a same-topic conflict).
+_SYNONYMS = {
+    "document store": "a document store", "document database": "a document store",
+    "document db": "a document store", "nosql": "a NoSQL database",
+    "graph database": "a graph database", "graph db": "a graph database",
+    "key-value": "a key-value store", "key value": "a key-value store",
+    "relational database": "a relational SQL database",
+    "sql database": "a relational SQL database",
+    "message queue": "a message queue", "message broker": "a message queue",
+}
 
 
 def _guess_claim(text):
-    for t in _TECHS:
-        if t in text.lower():
+    low = text.lower()
+    for t in _TECHS:                 # specific product wins
+        if t in low:
             return f"Use {t.capitalize()}"
+    for phrase, canonical in _SYNONYMS.items():
+        if phrase in low:
+            return f"Use {canonical}"
     return text.strip()[:80]
 
 
+_DB_HINTS = ("database", " db", "postgres", "mongo", "mysql", "sqlite", "nosql",
+             "document store", "relational", "key-value", "graph db", "cassandra",
+             "dynamo", "redis", "data store", "datastore")
+
+
 def _guess_topic(low):
-    is_db = any(k in low for k in ("database", "db", "postgres", "mongo", "mysql", "sqlite"))
+    is_db = any(k in low for k in _DB_HINTS)
     if "payment" in low and is_db:
         return "payments database"
     if is_db:
