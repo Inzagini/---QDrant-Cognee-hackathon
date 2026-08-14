@@ -39,7 +39,9 @@ def _recent_messages(client, channel_id, limit=8):
     resp = client.conversations_history(channel=channel_id, limit=limit)
     out = []
     for m in reversed(resp.get("messages", [])):
-        if m.get("subtype") or not m.get("text"):
+        # Skip system/joins, empty text, and the bot's OWN posts — otherwise our
+        # warning text (which names the existing decision) poisons the next analysis.
+        if m.get("subtype") or m.get("bot_id") or not m.get("text"):
             continue
         out.append({"author": m.get("user", "unknown"), "text": m["text"]})
     return out
