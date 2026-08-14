@@ -1,4 +1,6 @@
-# ContextKeeper
+# SlacKing
+
+![SlacKing](image/Slacking_img.png)
 
 **A memory consistency layer for teams.** It remembers decisions your team made — and when a new conversation contradicts one, it warns you with an explainable confidence score, before the mistake ships.
 
