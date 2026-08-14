@@ -60,17 +60,71 @@ Fully offline-capable: no API keys needed to run, test, or demo — falls back t
          └──────────────────────────────────────────────┘
 ```
 
-## Run it — 30 seconds, no keys needed
+## Requirements
+
+- **Python 3.9+**
+- Python packages (installed below) — pinned in `contextkeeper/backend/requirements.txt`:
+  `fastapi`, `uvicorn`, `qdrant-client[fastembed]`, `slack_bolt`, `slack_sdk`, `httpx`, `pydantic`, `pytest`. Optional: `cognee`, `anthropic` (only if you enable the LLM/graph).
+- **No API keys required** to run, test, or demo — it falls back to a deterministic analyzer + in-memory Qdrant + SQLite.
+- **Only for the live Slack bot:** a Socket-Mode Slack app with `SLACK_BOT_TOKEN` + `SLACK_APP_TOKEN` (see [Slack setup](#run-the-live-slack-bot-optional)).
+
+## Install
 
 ```bash
 cd contextkeeper/backend
 pip install -r requirements.txt
+```
+
+First run downloads a small local embedding model (~15s, one time).
+
+## Verify (no keys, offline)
+
+```bash
+cd contextkeeper/backend
+python -m pytest                 # 16/16 unit tests
 python scripts/smoke_test.py     # full pipeline, 6/6 PASS
-uvicorn app.main:app --reload
+```
+
+## Run the API
+
+```bash
+cd contextkeeper/backend
+python3 -m uvicorn app.main:app --port 8000
+# wait for: Application startup complete.
+
 curl -X POST localhost:8000/api/check-memory -H 'content-type: application/json' \
   -d '{"messages":[{"author":"Alice","text":"We should move payments to MongoDB."}]}'
 # -> {"decision":"CONFLICT", "explanation":"... contradicts Use PostgreSQL ..."}
 ```
 
-Full details: [`contextkeeper/README.md`](contextkeeper/README.md)
+## Run the live Slack bot (optional)
+
+Needs a Socket-Mode Slack app. Put the tokens in a `.env` at the repo root
+(see `.env.example`):
+
+```
+SLACK_BOT_TOKEN=xoxb-...
+SLACK_APP_TOKEN=xapp-...
+```
+
+Slack app config: enable **Socket Mode** and **Event Subscriptions**, subscribe
+the bot to the `message.channels` event, add scopes `channels:history` +
+`chat:write`, add a `/check-memory` slash command, then invite the bot to your
+channel (`/invite @slacking`).
+
+Start **backend first, then the bot** — in two terminals, **one bot instance only**
+(two instances split Slack's events between them):
+
+```bash
+# terminal 1 — backend
+cd contextkeeper/backend && python3 -m uvicorn app.main:app --port 8000
+
+# terminal 2 — bot (tracks #slac-king by default; override with TRACK_CHANNEL=<id>)
+cd contextkeeper && python3 slack/bot.py
+```
+
+Then post in the channel — the bot warns on a conflict with an existing decision.
+
+Full walkthrough: [`contextkeeper/SCENARIO.md`](contextkeeper/SCENARIO.md) ·
+More detail: [`contextkeeper/README.md`](contextkeeper/README.md)
 
