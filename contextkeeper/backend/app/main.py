@@ -7,9 +7,11 @@ from __future__ import annotations
 from fastapi import FastAPI
 from pydantic import BaseModel
 
+from . import env
 from .pipeline import check_memory, ingest, load_conversations
 from .qdrant_store import QdrantStore
 
+env.load()
 app = FastAPI(title="ContextKeeper")
 _store: QdrantStore | None = None
 

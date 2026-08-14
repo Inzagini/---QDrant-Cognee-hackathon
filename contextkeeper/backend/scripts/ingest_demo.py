@@ -5,9 +5,11 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from app import cognee_client, memory as mem
+from app import cognee_client, env, memory as mem
 from app.pipeline import ingest, load_conversations
 from app.qdrant_store import QdrantStore
+
+env.load()  # pick up API keys from .env
 
 
 def main():
@@ -19,11 +21,15 @@ def main():
         print(f"  [{r['status']:9}] {r['topic']:22} -> {r['claim']} ({r['confidence']}%)")
 
     if cognee_client.enabled():
+        docs = [mem.build_document(r) for r in records]
+
         async def _cog():
-            for r in records:
-                await cognee_client.add_memory(mem.build_document(r))
+            await cognee_client.ingest(docs)
+            # Checkpoint 4: verify the graph can answer a reasoning question.
+            answer = await cognee_client.ask("Why did the team choose PostgreSQL for payments?")
+            print("Cognee graph built. Q: Why PostgreSQL?\n  A:", answer)
+
         asyncio.run(_cog())
-        print("Cognee graph updated.")
     else:
         print("Cognee disabled (no LLM key) — Qdrant + SQLite only.")
     return store

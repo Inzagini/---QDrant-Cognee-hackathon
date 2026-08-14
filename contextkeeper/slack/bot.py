@@ -7,11 +7,16 @@ Env: SLACK_BOT_TOKEN, SLACK_APP_TOKEN, BACKEND_URL (default http://localhost:800
 Run: python slack/bot.py
 """
 import os
+import sys
 
 import httpx
 from slack_bolt import App
 from slack_bolt.adapter.socket_mode import SocketModeHandler
 
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "backend"))
+from app import env  # noqa: E402
+
+env.load()
 BACKEND_URL = os.getenv("BACKEND_URL", "http://localhost:8000")
 app = App(token=os.environ["SLACK_BOT_TOKEN"])
 
