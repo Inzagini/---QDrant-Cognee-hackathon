@@ -6,6 +6,7 @@ posts the reconciliation result. Socket Mode — no public URL needed.
 Env: SLACK_BOT_TOKEN, SLACK_APP_TOKEN, BACKEND_URL (default http://localhost:8000).
 Run: python slack/bot.py
 """
+import logging
 import os
 import sys
 
@@ -17,6 +18,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "backend"))
 from app import env  # noqa: E402
 
 env.load()
+logging.basicConfig(level=logging.INFO)
 BACKEND_URL = os.getenv("BACKEND_URL", "http://localhost:8000")
 app = App(token=os.environ["SLACK_BOT_TOKEN"])
 
