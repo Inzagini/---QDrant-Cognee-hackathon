@@ -1,10 +1,16 @@
-"""Minimal Slack bot: one slash command /check-memory.
+"""Slack bot: passive memory monitor + /check-memory command.
 
-Pulls the last few messages from the channel, POSTs them to the backend, and
-posts the reconciliation result. Socket Mode — no public URL needed.
+Monitors ONE channel (TRACK_CHANNEL, the #slac-king channel). On each human
+message it re-runs the reconciliation pipeline over recent messages and posts a
+warning ONLY when the discussion conflicts with an existing decision — so it
+stays quiet otherwise. /check-memory still works anywhere for an on-demand check.
 
-Env: SLACK_BOT_TOKEN, SLACK_APP_TOKEN, BACKEND_URL (default http://localhost:8000).
+Env: SLACK_BOT_TOKEN, SLACK_APP_TOKEN, TRACK_CHANNEL (channel id, e.g. C0123...),
+     BACKEND_URL (default http://localhost:8000).
 Run: python slack/bot.py
+
+Slack app prerequisites for passive mode: Event Subscriptions on, bot subscribed
+to the `message.channels` event, scope `channels:history` (already granted).
 """
 import logging
 import os
@@ -19,8 +25,14 @@ from app import env  # noqa: E402
 
 env.load()
 logging.basicConfig(level=logging.INFO)
+log = logging.getLogger("contextkeeper.bot")
 BACKEND_URL = os.getenv("BACKEND_URL", "http://localhost:8000")
+TRACK_CHANNEL = os.getenv("TRACK_CHANNEL", "")  # channel id; empty = discover-only
 app = App(token=os.environ["SLACK_BOT_TOKEN"])
+
+# ponytail: remember the last warning we posted per channel so we don't repeat
+# the same conflict on every message. In-memory; resets on restart, fine for a demo.
+_last_decision = {}
 
 
 def _recent_messages(client, channel_id, limit=8):
@@ -49,17 +61,46 @@ def _format(result: dict) -> str:
     return "\n".join(lines)
 
 
+def _check(client, channel_id):
+    messages = _recent_messages(client, channel_id)
+    if not messages:
+        return None
+    r = httpx.post(f"{BACKEND_URL}/api/check-memory",
+                   json={"messages": messages}, timeout=30)
+    return r.json()
+
+
 @app.command("/check-memory")
 def check_memory(ack, command, client, respond):
     ack("Memory check started...")
-    messages = _recent_messages(client, command["channel_id"])
-    if not messages:
-        respond("No recent messages to analyze.")
+    result = _check(client, command["channel_id"])
+    respond(_format(result) if result else "No recent messages to analyze.")
+
+
+@app.event("message")
+def on_message(event, client, logger):
+    # Only the tracked channel; ignore bot/edited/system messages and self.
+    channel = event.get("channel")
+    if event.get("bot_id") or event.get("subtype") or not event.get("text"):
         return
-    r = httpx.post(f"{BACKEND_URL}/api/check-memory",
-                   json={"messages": messages}, timeout=30)
-    respond(_format(r.json()))
+    if not TRACK_CHANNEL:
+        log.info("message in channel %s (set TRACK_CHANNEL to this id to monitor it)", channel)
+        return
+    if channel != TRACK_CHANNEL:
+        return
+
+    result = _check(client, channel)
+    if not result:
+        return
+    decision = result.get("decision")
+    # Warn only on real problems, and don't repeat the same one.
+    if decision in ("CONFLICT", "SUPERSEDE") and _last_decision.get(channel) != decision:
+        _last_decision[channel] = decision
+        client.chat_postMessage(channel=channel, text=_format(result))
+    elif decision not in ("CONFLICT", "SUPERSEDE"):
+        _last_decision[channel] = decision  # reset so a later conflict re-alerts
 
 
 if __name__ == "__main__":
+    log.info("Tracking channel: %s", TRACK_CHANNEL or "(none set — discovery mode)")
     SocketModeHandler(app, os.environ["SLACK_APP_TOKEN"]).start()
