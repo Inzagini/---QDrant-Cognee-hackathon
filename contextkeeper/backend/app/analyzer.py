@@ -32,11 +32,16 @@ def _heuristic(messages):
     low = text.lower()
     participants = sorted({m["author"] for m in messages})
 
-    if any(w in low for w in NOISE_WORDS) and not any(w in low for w in DECISION_WORDS):
+    claim = _guess_claim(text)
+    has_topic = any(t in low for t in _TECHS)
+
+    # Noise only when there's nothing substantive to remember. A single "hello"
+    # next to a real tech decision must NOT discard the whole batch.
+    if not has_topic and any(w in low for w in NOISE_WORDS) \
+            and not any(w in low for w in DECISION_WORDS):
         return {"topic": "small talk", "claim": "", "reason": "", "worth_remembering": False,
                 "agreement": 0, "evidence": 0, "participants": participants, "status": "DISCARDED"}
 
-    claim = _guess_claim(text)
     uncertain = any(w in low for w in UNCERTAIN_WORDS)
     decided = any(w in low for w in DECISION_WORDS)
 
@@ -83,10 +88,20 @@ def _guess_reason(text):
     return m.group(1).strip() if m else ""
 
 
-def _llm(messages):
-    from anthropic import Anthropic  # lazy import; only when a key exists
+# Build the Anthropic client ONCE. If the key is missing or the installed
+# anthropic/httpx versions are incompatible, _CLIENT stays None and we never
+# retry it — no per-message latency on a broken client.
+_CLIENT = None
+if os.getenv("ANTHROPIC_API_KEY"):
+    try:
+        from anthropic import Anthropic
+        _CLIENT = Anthropic()
+    except Exception as e:
+        print(f"[analyzer] LLM disabled ({type(e).__name__}); using heuristic. {e}")
 
-    client = Anthropic()
+
+def _llm(messages):
+    client = _CLIENT
     convo = "\n".join(f"{m['author']}: {m['text']}" for m in messages)
     resp = client.messages.create(
         model="claude-opus-4-8",
@@ -101,7 +116,7 @@ def _llm(messages):
 
 def analyze(messages):
     """messages: list of {author, text}. Returns dict incl. computed confidence."""
-    if os.getenv("ANTHROPIC_API_KEY"):
+    if _CLIENT is not None:
         try:
             result = _llm(messages)
         except Exception:
